@@ -1,0 +1,8 @@
+{
+  "name": "Document Hub — Explorador y Control Documental",
+  "description": "Explorador documental jerárquico conectado a Google Drive con matriz de línea base, verificación de calidad en 7 criterios, semáforo de avance y trazabilidad de validaciones.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

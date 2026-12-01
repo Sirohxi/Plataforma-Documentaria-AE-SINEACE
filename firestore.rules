@@ -1,0 +1,314 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Global Helpers
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCriterionVal(val) {
+      return val is string && val in ['cumple', 'no_cumple', 'no_aplica', 'sin_evaluar'];
+    }
+
+    function isValidCriteria(c) {
+      return c is map
+        && c.keys().hasAll([
+          'correspondencia', 'integridad', 'actualizacion',
+          'formalidad', 'trazabilidad', 'pertinencia', 'legibilidad'
+        ])
+        && c.keys().hasOnly([
+          'correspondencia', 'integridad', 'actualizacion',
+          'formalidad', 'trazabilidad', 'pertinencia', 'legibilidad'
+        ])
+        && isValidCriterionVal(c.correspondencia)
+        && isValidCriterionVal(c.integridad)
+        && isValidCriterionVal(c.actualizacion)
+        && isValidCriterionVal(c.formalidad)
+        && isValidCriterionVal(c.trazabilidad)
+        && isValidCriterionVal(c.pertinencia)
+        && isValidCriterionVal(c.legibilidad);
+    }
+
+    function allCriteriaPass(c) {
+      return c.correspondencia in ['cumple', 'no_aplica']
+        && c.integridad in ['cumple', 'no_aplica']
+        && c.actualizacion in ['cumple', 'no_aplica']
+        && c.formalidad in ['cumple', 'no_aplica']
+        && c.trazabilidad in ['cumple', 'no_aplica']
+        && c.pertinencia in ['cumple', 'no_aplica']
+        && c.legibilidad in ['cumple', 'no_aplica']
+        && (
+          c.correspondencia == 'cumple' ||
+          c.integridad == 'cumple' ||
+          c.actualizacion == 'cumple' ||
+          c.formalidad == 'cumple' ||
+          c.trazabilidad == 'cumple' ||
+          c.pertinencia == 'cumple' ||
+          c.legibilidad == 'cumple'
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // ------------------------------------------------------------------
+    function isValidRepositorySettings(data) {
+      return data.keys().hasAll(['rootFolderId', 'repositoryName', 'workspaceId', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['rootFolderId', 'repositoryName', 'workspaceId', 'updatedBy', 'updatedAt'])
+        && isValidId(data.rootFolderId)
+        && data.repositoryName is string && data.repositoryName.size() >= 1 && data.repositoryName.size() <= 160
+        && data.workspaceId is string && data.workspaceId == 'document_hub_main'
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFolderNode(data, folderId) {
+      return data.keys().hasAll([
+          'id', 'name', 'parentId', 'pathString', 'dimension',
+          'modifiedTime', 'workspaceId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'parentId', 'pathString', 'dimension',
+          'modifiedTime', 'driveUrl', 'workspaceId', 'updatedAt'
+        ])
+        && data.id is string && data.id == folderId && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 240
+        && data.parentId is string && data.parentId.size() >= 1 && data.parentId.size() <= 128
+        && data.pathString is string && data.pathString.size() >= 1 && data.pathString.size() <= 600
+        && data.dimension is string && data.dimension.size() >= 1 && data.dimension.size() <= 180
+        && data.modifiedTime is string && data.modifiedTime.size() <= 64
+        && (!('driveUrl' in data) || (data.driveUrl is string && data.driveUrl.size() <= 300))
+        && data.workspaceId is string && data.workspaceId == 'document_hub_main'
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFileItem(data, fileId) {
+      return data.keys().hasAll([
+          'id', 'name', 'folderId', 'mimeType', 'size',
+          'modifiedTime', 'version', 'storageUrl', 'uploadedBy',
+          'workspaceId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'folderId', 'mimeType', 'size',
+          'modifiedTime', 'version', 'storageUrl', 'uploadedBy',
+          'workspaceId', 'updatedAt'
+        ])
+        && data.id is string && data.id == fileId && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 260
+        && isValidId(data.folderId)
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 160
+        && data.size is int && data.size >= 0
+        && data.modifiedTime is string && data.modifiedTime.size() <= 64
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 128
+        && data.storageUrl is string && data.storageUrl.size() >= 1 && data.storageUrl.size() <= 400
+        && data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 120
+        && data.workspaceId is string && data.workspaceId == 'document_hub_main'
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFolderBaseline(data, folderId) {
+      return data.keys().hasAll([
+          'driveFolderId', 'folderName', 'folderPath', 'dimension',
+          'requiredCount', 'workspaceId', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'driveFolderId', 'folderName', 'folderPath', 'dimension',
+          'requiredCount', 'responsibleName', 'workspaceId', 'updatedBy', 'updatedAt'
+        ])
+        && data.driveFolderId is string && data.driveFolderId == folderId && isValidId(data.driveFolderId)
+        && data.folderName is string && data.folderName.size() >= 1 && data.folderName.size() <= 240
+        && data.folderPath is string && data.folderPath.size() >= 1 && data.folderPath.size() <= 600
+        && data.dimension is string && data.dimension.size() >= 1 && data.dimension.size() <= 180
+        && data.requiredCount is int && data.requiredCount >= 0 && data.requiredCount <= 1000
+        && (!('responsibleName' in data) || (data.responsibleName is string && data.responsibleName.size() <= 120))
+        && data.workspaceId is string && data.workspaceId == 'document_hub_main'
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentControl(data, fileId) {
+      return data.keys().hasAll([
+          'driveFileId', 'fileName', 'driveFolderId', 'folderPath', 'dimension',
+          'mimeType', 'driveModifiedTime', 'driveVersion', 'status', 'criteria',
+          'observations', 'replacedAfterValidation', 'workspaceId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'driveFileId', 'fileName', 'driveFolderId', 'folderPath', 'dimension',
+          'mimeType', 'driveModifiedTime', 'driveVersion', 'status', 'criteria',
+          'observations', 'lastReviewerName', 'lastReviewedAt',
+          'replacedAfterValidation', 'workspaceId', 'updatedAt'
+        ])
+        && data.driveFileId is string && data.driveFileId == fileId && isValidId(data.driveFileId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 260
+        && isValidId(data.driveFolderId)
+        && data.folderPath is string && data.folderPath.size() >= 1 && data.folderPath.size() <= 600
+        && data.dimension is string && data.dimension.size() >= 1 && data.dimension.size() <= 180
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 160
+        && data.driveModifiedTime is string && data.driveModifiedTime.size() <= 64
+        && data.driveVersion is string && data.driveVersion.size() >= 1 && data.driveVersion.size() <= 128
+        && data.status is string && data.status in ['pendiente', 'cargado', 'en_revision', 'validado', 'observado']
+        && isValidCriteria(data.criteria)
+        && data.observations is string && data.observations.size() <= 2000
+        && (!('lastReviewerName' in data) || (data.lastReviewerName is string && data.lastReviewerName.size() <= 120))
+        && (!('lastReviewedAt' in data) || (data.lastReviewedAt is timestamp))
+        && data.replacedAfterValidation is bool
+        && data.workspaceId is string && data.workspaceId == 'document_hub_main'
+        && data.updatedAt is timestamp
+        && (data.status != 'validado' || (allCriteriaPass(data.criteria) && data.observations.size() == 0));
+    }
+
+    function isValidValidationRecord(data) {
+      return data.keys().hasAll([
+          'driveFileId', 'fileName', 'driveFolderId', 'folderPath',
+          'reviewerName', 'reviewedAt', 'resultStatus',
+          'criteria', 'observations', 'documentVersion', 'workspaceId'
+        ])
+        && data.keys().hasOnly([
+          'driveFileId', 'fileName', 'driveFolderId', 'folderPath',
+          'reviewerName', 'reviewedAt', 'resultStatus',
+          'criteria', 'observations', 'documentVersion', 'workspaceId'
+        ])
+        && isValidId(data.driveFileId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 260
+        && isValidId(data.driveFolderId)
+        && data.folderPath is string && data.folderPath.size() >= 1 && data.folderPath.size() <= 600
+        && data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 120
+        && data.reviewedAt is timestamp
+        && data.resultStatus is string && data.resultStatus in ['cargado', 'en_revision', 'validado', 'observado']
+        && isValidCriteria(data.criteria)
+        && data.observations is string && data.observations.size() <= 2000
+        && data.documentVersion is string && data.documentVersion.size() >= 1 && data.documentVersion.size() <= 128
+        && data.workspaceId is string && data.workspaceId == 'document_hub_main'
+        && (data.resultStatus != 'validado' || (allCriteriaPass(data.criteria) && data.observations.size() == 0));
+    }
+
+    // ------------------------------------------------------------------
+    // Open Workspace Collection Rules (Zero Email Login Required)
+    // ------------------------------------------------------------------
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && resource.data.workspaceId == 'document_hub_main';
+      allow list: if resource.data.workspaceId == 'document_hub_main';
+
+      allow create: if isValidId(settingId)
+        && isValidRepositorySettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(settingId)
+        && isValidRepositorySettings(incoming())
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['rootFolderId', 'repositoryName', 'updatedBy', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /folders/{folderId} {
+      allow get: if isValidId(folderId) && resource.data.workspaceId == 'document_hub_main';
+      allow list: if resource.data.workspaceId == 'document_hub_main';
+
+      allow create: if isValidId(folderId)
+        && isValidFolderNode(incoming(), folderId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(folderId)
+        && isValidFolderNode(incoming(), folderId)
+        && incoming().id == existing().id
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'pathString', 'modifiedTime', 'updatedAt']);
+
+      allow delete: if isValidId(folderId) && existing().parentId != 'ROOT_NONE';
+    }
+
+    match /files/{fileId} {
+      allow get: if isValidId(fileId) && resource.data.workspaceId == 'document_hub_main';
+      allow list: if resource.data.workspaceId == 'document_hub_main';
+
+      allow create: if isValidId(fileId)
+        && isValidFileItem(incoming(), fileId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(fileId)
+        && isValidFileItem(incoming(), fileId)
+        && incoming().id == existing().id
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'folderId', 'mimeType', 'size', 'modifiedTime',
+          'version', 'storageUrl', 'uploadedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(fileId) && existing().workspaceId == 'document_hub_main';
+    }
+
+    match /folderBaselines/{folderId} {
+      allow get: if isValidId(folderId) && resource.data.workspaceId == 'document_hub_main';
+      allow list: if resource.data.workspaceId == 'document_hub_main';
+
+      allow create: if isValidId(folderId)
+        && isValidFolderBaseline(incoming(), folderId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(folderId)
+        && isValidFolderBaseline(incoming(), folderId)
+        && incoming().driveFolderId == existing().driveFolderId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'folderName', 'folderPath', 'dimension', 'requiredCount',
+          'responsibleName', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(folderId) && existing().workspaceId == 'document_hub_main';
+    }
+
+    match /documentControls/{fileId} {
+      allow get: if isValidId(fileId) && resource.data.workspaceId == 'document_hub_main';
+      allow list: if resource.data.workspaceId == 'document_hub_main';
+
+      allow create: if isValidId(fileId)
+        && isValidDocumentControl(incoming(), fileId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(fileId)
+        && isValidDocumentControl(incoming(), fileId)
+        && incoming().driveFileId == existing().driveFileId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fileName', 'driveFolderId', 'folderPath', 'dimension', 'mimeType',
+          'driveModifiedTime', 'driveVersion', 'status', 'criteria', 'observations',
+          'lastReviewerName', 'lastReviewedAt', 'replacedAfterValidation', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(fileId) && existing().workspaceId == 'document_hub_main';
+    }
+
+    match /validationHistory/{historyId} {
+      allow get: if isValidId(historyId) && resource.data.workspaceId == 'document_hub_main';
+      allow list: if resource.data.workspaceId == 'document_hub_main';
+
+      allow create: if isValidId(historyId)
+        && isValidValidationRecord(incoming())
+        && incoming().reviewedAt == request.time
+        && existsAfter(/databases/$(database)/documents/documentControls/$(incoming().driveFileId));
+
+      allow update, delete: if false;
+    }
+  }
+}

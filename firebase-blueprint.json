@@ -1,0 +1,146 @@
+{
+  "entities": {
+    "RepositorySettings": {
+      "title": "RepositorySettings",
+      "description": "Root repository configuration.",
+      "type": "object",
+      "properties": {
+        "rootFolderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "repositoryName": { "type": "string", "maxLength": 160 },
+        "workspaceId": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["rootFolderId", "repositoryName", "workspaceId", "updatedBy", "updatedAt"]
+    },
+    "FolderNodeRecord": {
+      "title": "FolderNodeRecord",
+      "description": "Hierarchical folder node preserving exact original names.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 240 },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "pathString": { "type": "string", "maxLength": 600 },
+        "dimension": { "type": "string", "maxLength": 180 },
+        "modifiedTime": { "type": "string", "maxLength": 64 },
+        "driveUrl": { "type": "string", "maxLength": 300 },
+        "workspaceId": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "parentId", "pathString", "dimension", "modifiedTime", "workspaceId", "updatedAt"]
+    },
+    "FileItemRecord": {
+      "title": "FileItemRecord",
+      "description": "Uploaded document metadata linked to its binary endpoint.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 260 },
+        "folderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mimeType": { "type": "string", "maxLength": 160 },
+        "size": { "type": "number" },
+        "modifiedTime": { "type": "string", "maxLength": 64 },
+        "version": { "type": "string", "maxLength": 128 },
+        "storageUrl": { "type": "string", "maxLength": 400 },
+        "uploadedBy": { "type": "string", "maxLength": 120 },
+        "workspaceId": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "folderId", "mimeType", "size", "modifiedTime", "version", "storageUrl", "uploadedBy", "workspaceId", "updatedAt"]
+    },
+    "FolderBaseline": {
+      "title": "FolderBaseline",
+      "description": "Required document baseline and responsible owner per folder.",
+      "type": "object",
+      "properties": {
+        "driveFolderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "folderName": { "type": "string", "maxLength": 240 },
+        "folderPath": { "type": "string", "maxLength": 600 },
+        "dimension": { "type": "string", "maxLength": 180 },
+        "requiredCount": { "type": "number" },
+        "responsibleName": { "type": "string", "maxLength": 120 },
+        "workspaceId": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["driveFolderId", "folderName", "folderPath", "dimension", "requiredCount", "workspaceId", "updatedBy", "updatedAt"]
+    },
+    "DocumentControl": {
+      "title": "DocumentControl",
+      "description": "Quality verification state and 7-criteria checklist for a document.",
+      "type": "object",
+      "properties": {
+        "driveFileId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "maxLength": 260 },
+        "driveFolderId": { "type": "string", "maxLength": 128 },
+        "folderPath": { "type": "string", "maxLength": 600 },
+        "dimension": { "type": "string", "maxLength": 180 },
+        "mimeType": { "type": "string", "maxLength": 160 },
+        "driveModifiedTime": { "type": "string", "maxLength": 64 },
+        "driveVersion": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pendiente", "cargado", "en_revision", "validado", "observado"] },
+        "criteria": { "type": "object" },
+        "observations": { "type": "string", "maxLength": 2000 },
+        "lastReviewerName": { "type": "string", "maxLength": 120 },
+        "lastReviewedAt": { "type": "string", "format": "date-time" },
+        "replacedAfterValidation": { "type": "boolean" },
+        "workspaceId": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "driveFileId", "fileName", "driveFolderId", "folderPath", "dimension",
+        "mimeType", "driveModifiedTime", "driveVersion", "status", "criteria",
+        "observations", "replacedAfterValidation", "workspaceId", "updatedAt"
+      ]
+    },
+    "ValidationRecord": {
+      "title": "ValidationRecord",
+      "description": "Immutable historical audit record of document quality evaluation.",
+      "type": "object",
+      "properties": {
+        "driveFileId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "maxLength": 260 },
+        "driveFolderId": { "type": "string", "maxLength": 128 },
+        "folderPath": { "type": "string", "maxLength": 600 },
+        "reviewerName": { "type": "string", "maxLength": 120 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "resultStatus": { "type": "string", "enum": ["cargado", "en_revision", "validado", "observado"] },
+        "criteria": { "type": "object" },
+        "observations": { "type": "string", "maxLength": 2000 },
+        "documentVersion": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "driveFileId", "fileName", "driveFolderId", "folderPath", "reviewerName",
+        "reviewedAt", "resultStatus", "criteria", "observations", "documentVersion", "workspaceId"
+      ]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/RepositorySettings" },
+      "description": "Repository root configuration."
+    },
+    "/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/FolderNodeRecord" },
+      "description": "Hierarchical folders in the Document Hub repository."
+    },
+    "/files/{fileId}": {
+      "schema": { "$ref": "#/entities/FileItemRecord" },
+      "description": "Uploaded document items inside folders."
+    },
+    "/folderBaselines/{folderId}": {
+      "schema": { "$ref": "#/entities/FolderBaseline" },
+      "description": "Required document baseline matrix per folder."
+    },
+    "/documentControls/{driveFileId}": {
+      "schema": { "$ref": "#/entities/DocumentControl" },
+      "description": "Quality verification status and 7 criteria evaluation per document."
+    },
+    "/validationHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/ValidationRecord" },
+      "description": "Immutable historical log of document quality reviews."
+    }
+  }
+}
